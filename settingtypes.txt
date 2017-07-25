@@ -1,0 +1,3 @@
+# Interval in seconds between position checking
+# The lesser it is, the more accurate it is but also the more resources demanding.
+poschangelib.check_interval (Check interval) float 0.3 0.05
