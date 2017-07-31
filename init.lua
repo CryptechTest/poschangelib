@@ -118,11 +118,11 @@ function poschangelib.remove_player_walk_listener(name, nodenames)
 	end
 end
 
-local function trigger_player_walk_listeners(player, pos, node, node_def, nodename)
-	for name, callback in pairs(walk_listeners[nodename]) do
+local function trigger_player_walk_listeners(trigger_name, player, pos, node, node_def, trigger_meta)
+	for name, callback in pairs(walk_listeners[trigger_name]) do
 		if is_callable(name) then
-			callback(player, pos, node, node_def)
-			triggered_listeners[name] = true
+			callback(player, pos, node, node_def, trigger_meta)
+			triggered_listeners[trigger_name] = true
 		end
 	end
 end
@@ -159,13 +159,40 @@ local function get_updated_positions(player)
 end
 
 --- Check and call on_walk triggers if required.
-local function check_on_walk_triggers(player, pos)
-	local pos_below = vector.new(pos.x, pos.y - 1, pos.z)
-	local node_below = minetest.get_node(pos_below)
+local function check_on_walk_triggers(player, old_pos, pos, raw_pos)
+	-- Get the node at current player position to check if in mid-air
+	-- or on a half-filled node.
+	local pos_below = pos
+	local node_below = minetest.get_node(pos)
 	local node_def = minetest.registered_nodes[node_below.name]
+	-- When the feet are not directly on the node below, the player may be
+	-- in-air or standing on a non-filled walkable block.
+	-- Pass this information to the listener in case they want a fine
+	-- collision checking.
+	local trigger_meta = { player_pos = pos }
+	if not node_def.walkable then
+		-- Player not standing in a non-filled node
+		-- Check node below, if walkable consider the player is walking
+		-- on it (not 100% accurate, if requested the listener will have
+		-- to check feet_y for more)
+		pos_below = vector.new(pos.x, pos.y - 1, pos.z)
+		node_below = minetest.get_node(pos_below)
+		node_def = minetest.registered_nodes[node_below.name]
+		if not node_def.walkable then return end -- truely not walking
+	else
+		-- Player standing inside a walkable node (like a slab or snow).
+		-- But when coming from above (hooked to a nearby filled node)
+		-- it may have already been triggered (but maybe ignored because
+		-- it had a fine collision check).
+		if old_pos.y - 1 == pos.y then
+			-- Already triggered from above, pass this information
+			trigger_meta.redo = true
+		end
+	end
 	-- Trigger by node name
 	if walk_listeners[node_below.name] then
-		trigger_player_walk_listeners(player, pos_below, node_below, node_def, node_below.name)
+		trigger_meta.source = node_below.name
+		trigger_player_walk_listeners(node_below.name, player, pos_below, node_below, node_def, trigger_meta)
 	end
 	-- Trigger by group
 	local groups_below = node_def.groups
@@ -173,15 +200,17 @@ local function check_on_walk_triggers(player, pos)
 		for group, level in pairs(groups_below) do
 			local group_name = 'group:' .. group
 			if level > 0 and walk_listeners[group_name] then
-				trigger_player_walk_listeners(player, pos_below, node_below, node_def, group_name)
+				trigger_meta.source = group
+				trigger_meta.source_level = level
+				trigger_player_walk_listeners(group_name, player, pos_below, node_below, node_def, trigger_meta)
 			end
 		end
 	end
 	-- Trigger _on_walk
 	if node_def._on_walk then
-		node_def._on_walk(pos_below, node_below, player)
+		node_def._on_walk(pos_below, node_below, player, trigger_meta)
 	elseif node_below.on_walk then
-		node_def.on_walk(pos_below, node_below, player)
+		node_def.on_walk(pos_below, node_below, player, trigger_meta)
 	end
 end
 
@@ -201,7 +230,7 @@ local function loop(dtime)
 		if poss then
 			trigger_player_position_listeners(player, poss.old, poss.new)
 			if poss.old then -- Don't trigger on join
-				check_on_walk_triggers(player, poss.new)
+				check_on_walk_triggers(player, poss.old, poss.new, player:getpos())
 			end
 			-- Reset the triggered listener to allow the next player to trigger them
 			triggered_listeners = {}

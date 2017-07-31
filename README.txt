@@ -1,6 +1,6 @@
 Minetest mod library: poschangelib
 ==================================
-version 0.1
+version 0.2
 
 See LICENSE for license information
 
@@ -65,8 +65,8 @@ poschangelib.add_player_pos_listener("sample:pos_listener", my_callback)
 
 
 
-Watch player walking on particular nodes
-----------------------------------------
+Watch player walking on particular nodes, the rough way
+-------------------------------------------------------
 
 Use poschangelib.add_player_walk_listener(name, my_callback, nodenames)
 
@@ -93,6 +93,50 @@ poschangelib.add_player_walk_listener('sample:top', toptop, {'group:choppy'})
 
 
 
+Watch player walking on particular nodes, the fine way
+------------------------------------------------------
+
+When dealing with non-filled blocks like slab and snow, the trigger may give some
+false positives and be triggered twice for the same movement. This is because you can
+hook to a nearby full block and stand above snow without touching it, which messes
+with the walk detection of regular blocks (which checks for walkable nodes).
+
+Moreover it can't be enough. With the example of slabs, lower slabs can be triggered
+by hanging to a nearby full block and should not be triggered that way, but higher
+slabs must be considered like full blocks, because the player is walking on the above
+node.
+
+If you don't require an accurate checking, just ignore the call when trigger_meta.redo
+is true like in the example below:
+
+local function toptop(player, pos, node, desc, trigger_meta)
+	if trigger_meta.redo then return end
+	... do your regular stuff
+end
+
+If you want to make fine position checking, you can use the 5th argument which holds
+the trigger metadata. It is a table with the following keys
+  - redo: always true when defined
+  - player_pos: rounded position of the player
+  - source: either the node name or the group that ran the trigger
+  - source_level: when source is a group, the associated level
+
+When trigger_meta.player_pos is equal to pos it means the player is currently inside
+the node. It can be true only with non-filled blocks. With full blocks, player_pos is
+always one unit above.
+
+After hanging nearby, the player will trigger the callback when falling on that block.
+When it happens the redo flag is raised in the meta for the callback to know if it
+should ignore it (because it has already processed the effects) or proceed because the
+previous call was ignored by checking player_pos.
+
+For example to roughly prevent false positive with snow:
+local function snow_walk(player, pos, node, desc, trigger_meta)
+	if trigger_meta.player_pos != pos then return end
+	... do your regular stuff
+
+
+
 Add _on_walk_over to nodes
 -------------------------
 
@@ -108,10 +152,8 @@ For compatibility with walkover, you can use on_walk_over (without the underscor
 prefix) but it is discouraged as stated in the forum post. This support may be dropped
 at any time when most mods have updated the name.
 
-A performance tweak disable on walk checks if there is no player walk listener.
-To be sure the check is done if you are only using _on_walk_over, you may register a
-dummy listener on a unknown node name.
-
+_on_walk is affected by the same issue about non-filled nodes. You can use the 4th
+argument to check the trigger metadata to adjust your callback.
 
 
 Configuration/Performances tweaking
