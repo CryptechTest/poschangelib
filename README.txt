@@ -1,6 +1,6 @@
 Minetest mod library: poschangelib
 ==================================
-version 0.2
+version 0.3
 
 See LICENSE for license information
 
@@ -165,6 +165,9 @@ The metadata are a table that can contain the following elements:
 interpolated
 Is true when the position was assumed and not observed. Most of the time because the
 player moved too fast to check all nodes in real time.
+
+teleported
+Is true when the player was moving to fast. The interpolation is then not computed.
 
 player_pos
 Is set for walk listeners, it contains the player's position. Not set when
