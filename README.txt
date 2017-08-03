@@ -39,8 +39,8 @@ Use poschangelib.add_player_pos_listener(name, my_callback)
 Name is the identifier the listener, to use in remove_player_pos_listener. You should
 follow the naming convention like for node names. See http://dev.minetest.net/Intro
 
-The my_callback is a function that takes 3 arguments: the player, last known position
-and new position.
+The my_callback is a function that takes 4 arguments: the player, last known position,
+new position and some metadata.
 
 On first call (once a player joins) the last known position will be nil. If your
 listener does something in that case, it will be called shortly after the player
@@ -52,7 +52,7 @@ When on teleporting, programatic moves with setpos or moving fast it may be far 
 
 Quick code sample:
 
-local function my_callback(player, old_pos, new_pos)
+local function my_callback(player, old_pos, new_pos, meta)
 	if old_pos == nil then
 		minetest.chat_send_player(player:get_player_name(), 'Welcome to the world!')
 	else
@@ -154,6 +154,33 @@ at any time when most mods have updated the name.
 
 _on_walk is affected by the same issue about non-filled nodes. You can use the 4th
 argument to check the trigger metadata to adjust your callback.
+
+
+
+More on metadata
+----------------
+
+The metadata are a table that can contain the following elements:
+
+interpolated
+Is true when the position was assumed and not observed. Most of the time because the
+player moved too fast to check all nodes in real time.
+
+player_pos
+Is set for walk listeners, it contains the player's position. Not set when
+interpolated.
+
+source
+Contains the name of the node or group that triggered the walk listener.
+This is one of thoses passed on registration.
+
+source_level
+Contains the level of the group when source is a node group.
+
+redo
+Is true when it was detected that the listener was previously called on that position.
+See <Watch player walking on particular nodes, the fine way>.
+
 
 
 Configuration/Performances tweaking
