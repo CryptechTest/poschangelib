@@ -115,25 +115,7 @@ local function toptop(player, pos, node, desc, trigger_meta)
 end
 
 If you want to make fine position checking, you can use the 5th argument which holds
-the trigger metadata. It is a table with the following keys
-  - redo: always true when defined
-  - player_pos: rounded position of the player
-  - source: either the node name or the group that ran the trigger
-  - source_level: when source is a group, the associated level
-
-When trigger_meta.player_pos is equal to pos it means the player is currently inside
-the node. It can be true only with non-filled blocks. With full blocks, player_pos is
-always one unit above.
-
-After hanging nearby, the player will trigger the callback when falling on that block.
-When it happens the redo flag is raised in the meta for the callback to know if it
-should ignore it (because it has already processed the effects) or proceed because the
-previous call was ignored by checking player_pos.
-
-For example to roughly prevent false positive with snow:
-local function snow_walk(player, pos, node, desc, trigger_meta)
-	if trigger_meta.player_pos != pos then return end
-	... do your regular stuff
+the trigger metadata. See "More on metadata" below.
 
 
 
@@ -167,7 +149,7 @@ Is true when the position was assumed and not observed. Most of the time because
 player moved too fast to check all nodes in real time.
 
 teleported
-Is true when the player was moving to fast. The interpolation is then not computed.
+Is true when the player was moving too fast. The interpolation is then not computed.
 
 player_pos
 Is set for walk listeners, it contains the player's position. Not set when
@@ -182,7 +164,11 @@ Contains the level of the group when source is a node group.
 
 redo
 Is true when it was detected that the listener was previously called on that position.
-See <Watch player walking on particular nodes, the fine way>.
+
+covered
+Is true when a non-walkable non-air node is present above this node (like grass).
+Covered is accurate only with full nodes. For half-filled node, you'll have to check
+by hand.
 
 
 

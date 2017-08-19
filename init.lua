@@ -52,6 +52,17 @@ local function is_callable(name, pos)
 	return true
 end
 
+local function copy_trigger_meta(meta)
+	local new_meta = {}
+	for i, key in pairs({'interpolated', 'teleported', 'source',
+	'source_level',	'redo', 'covered'}) do
+		new_meta[key] = meta[key]
+	end
+	if meta.player_pos then
+		new_meta.player_pos = vector.new(meta.player_pos.x, meta.player_pos.y, meta.player_pos.z)
+	end
+	return new_meta
+end
 
 --[[ 
 -- Player position listeners
@@ -133,12 +144,50 @@ function poschangelib.remove_player_walk_listener(name, nodenames)
 	end
 end
 
+
+--- Trigger a walk listener by it's name.
+-- Never called directly, use trigger_player_walk_listener_by_* functions
 local function trigger_player_walk_listeners(trigger_name, player, pos, node, node_def, trigger_meta)
 	for name, callback in pairs(walk_listeners[trigger_name]) do
 		if is_callable(name, pos) then
 			callback(player, pos, node, node_def, trigger_meta)
 			set_listener_triggered(trigger_name, pos)
 		end
+	end
+end
+
+--- Check if a walk listener can be triggered by node name and trigger it.
+-- Trigger meta is copied and extended before being passed to the listeners.
+local function trigger_player_walk_listeners_by_node_name(player, pos, node, node_def, trigger_meta)
+	if walk_listeners[node.name] then
+		local new_meta = copy_trigger_meta(trigger_meta)
+		new_meta.source = node.name
+		trigger_player_walk_listeners(node.name, player, pos, node, node_def, new_meta)
+	end
+end
+
+--- Check if a walk listener can be triggered by node groups and trigger it.
+-- Trigger meta is copied and extended before being passed to the listeners.
+local function trigger_player_walk_listeners_by_node_group(player, pos, node, node_def, trigger_meta)
+	local groups_below = node_def.groups
+	if groups_below then
+		for group, level in pairs(groups_below) do
+			local group_name = 'group:' .. group
+			if level > 0 and walk_listeners[group_name] then
+				local new_meta = copy_trigger_meta(trigger_meta)
+				new_meta.source = group
+				new_meta.source_level = level
+				trigger_player_walk_listeners(group_name, player, pos, node, node_def, new_meta)
+			end
+		end
+	end
+end
+
+local function trigger_on_walk(player, pos, node, node_def, trigger_meta)
+	if node_def._on_walk then
+		node_def._on_walk(pos, node, player, copy_trigger_meta(trigger_meta))
+	elseif node_def.on_walk then
+		node_def.on_walk(pos, node, player, copy_trigger_meta(trigger_meta))
 	end
 end
 
@@ -255,12 +304,22 @@ local function check_on_walk_triggers(player, old_pos, pos, trigger_meta)
 	if not node_def.walkable then
 		-- Player not standing in a non-filled node
 		-- Check node below, if walkable consider the player is walking
-		-- on it (not 100% accurate, if requested the listener will have
-		-- to check feet_y for more)
+		-- on it (not 100% accurate)
+		local node_above = node_below
+		local node_above_def = node_def
 		pos_below = vector.new(pos.x, pos.y - 1, pos.z)
 		node_below = minetest.get_node(pos_below)
 		node_def = minetest.registered_nodes[node_below.name]
 		if not node_def.walkable then return end -- truely not walking
+		-- We have checked the node above, see if it covers the one below
+		-- and trigger walk for that node.
+		if node_above.name ~= 'air' then
+			trigger_player_walk_listeners_by_node_name(player, pos, node_above, node_above_def, trigger_meta)
+			trigger_player_walk_listeners_by_node_group(player, pos, node_above, node_above_def, trigger_meta)
+			trigger_on_walk(player, pos, node_above, node_above_def, trigger_meta)
+			-- Set covered for the node below
+			trigger_meta.covered = true
+		end
 	else
 		-- Player standing inside a walkable node (like a slab or snow).
 		-- But when coming from above (hooked to a nearby filled node)
@@ -271,29 +330,10 @@ local function check_on_walk_triggers(player, old_pos, pos, trigger_meta)
 			trigger_meta.redo = true
 		end
 	end
-	-- Trigger by node name
-	if walk_listeners[node_below.name] then
-		trigger_meta.source = node_below.name
-		trigger_player_walk_listeners(node_below.name, player, pos_below, node_below, node_def, trigger_meta)
-	end
-	-- Trigger by group
-	local groups_below = node_def.groups
-	if groups_below then
-		for group, level in pairs(groups_below) do
-			local group_name = 'group:' .. group
-			if level > 0 and walk_listeners[group_name] then
-				trigger_meta.source = group
-				trigger_meta.source_level = level
-				trigger_player_walk_listeners(group_name, player, pos_below, node_below, node_def, trigger_meta)
-			end
-		end
-	end
-	-- Trigger _on_walk
-	if node_def._on_walk then
-		node_def._on_walk(pos_below, node_below, player, trigger_meta)
-	elseif node_below.on_walk then
-		node_def.on_walk(pos_below, node_below, player, trigger_meta)
-	end
+	-- Triggers
+	trigger_player_walk_listeners_by_node_name(player, pos_below, node_below, node_def, trigger_meta)
+	trigger_player_walk_listeners_by_node_group(player, pos_below, node_below, node_def, trigger_meta)
+	trigger_on_walk(player, pos_below, node_below, node_def, trigger_meta)
 end
 
 --[[
@@ -313,8 +353,10 @@ local function loop(dtime)
 		if poss then
 			local pos_count = table.getn(poss)
 			if pos_count == 1 then
+				-- Moved from nil to a given position
 				trigger_player_position_listeners(player, nil, poss[0])
 			elseif pos_count == 2 then
+				-- Non-interpolated movement
 				local teleported = false
 				local trigger_meta = {}
 				if teleport_range > 0 and vector.distance(poss[1], poss[2]) >= teleport_range then
@@ -323,6 +365,7 @@ local function loop(dtime)
 				trigger_player_position_listeners(player, poss[1], poss[2], trigger_meta)
 				check_on_walk_triggers(player, poss[1], poss[2], trigger_meta)
 			else
+				-- Interpolated movement
 				local poss_end_couple = table.getn(poss) - 1
 				for i = 1, poss_end_couple do
 					local trigger_meta = {}
