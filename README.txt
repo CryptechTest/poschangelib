@@ -17,6 +17,8 @@ Summary
   - Watch players' movements
   - Watch players walking on particular nodes
   - Add _on_walk on nodes
+  - Set stomping on nodes
+  - Add footprints
   - Configuration/Performances tweaking
 
 
@@ -169,6 +171,72 @@ covered
 Is true when a non-walkable non-air node is present above this node (like grass).
 Covered is accurate only with full nodes. For half-filled node, you'll have to check
 by hand.
+
+
+
+Set stomping on nodes
+---------------------
+
+Stomping is a dedicated subset of walk listeners that allows to replace a node by an
+other when a player walks on it.
+
+It is required to be able to declare multiple outputs without messing with one
+another. And just for ease of use.
+
+Stomping are registered with poschangelib.register_stomp. It takes 3 parameters:
+
+- source_node_name: the name of the node that can be stomped. It can be a table
+    with multiple node names to declare the same stomping behaviour to multiple
+    nodes at once.
+- stomp_node_name: the name of the replacement node, or a function.
+- stomp_desc: stomping parameters.
+
+The stomp description is a table that can contains the following set of keys:
+
+- chance: inverted chance that the stomp occurs (default 1)
+- duration: time in second after which the stomp reverts.
+    When not set, the stomp is forever. If set it will override duration_min and
+    duration_max.
+- duration_min: same as duration but to add some randomness for each node.
+- duration_max: same as duration but to add some randomness for each node.
+- priority: the priority rank. The lower, the more important it is (default 100)
+- name: name that is used as walk listener name.
+    Default is <source>__to__<stomp> and is rather indigest but probably unique.
+    It has no default when using a function in stomp_node_name and must be set.
+- source_node: set it if you want the stomp to revert to an other node than the
+    original.
+
+When multiple stompings are registered for the same node, only the first
+triggered is applied. This is when priority comes into play. When a player walks
+on a node that can be stomped, a roll is made for each stomp in order of
+priority (the lowest priority first). If the roll succeeds, the node is replaced
+and the next stomps are not run.
+
+When using a function instead of a stomp node name, this function is a regular
+player walk listener. It must return a node name or nil. If it returns nil, the
+stomp is not done and the priority check is not stopped (see just below).
+
+
+
+
+Add footprints
+--------------
+
+Use poschangelib.register_footprint to quickly register footprinted nodes and
+the stomping associated to it. The function takes 2 parameters:
+
+- node_name: the name of the node to extend.
+- stomp_desc: see above.
+
+The stomp description can have dedicated keys and values:
+
+- footprint_texture: set it to use an other texture than the one embedded.
+
+A new node will be registered with most of it's description copied from the
+original node. It's top texture will have the footprint layer on it and the
+stomping behaviour will be automatically created.
+
+poschangelib.register_footprint returns the footprinted node name.
 
 
 

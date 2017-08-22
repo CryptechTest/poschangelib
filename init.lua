@@ -336,6 +336,8 @@ local function check_on_walk_triggers(player, old_pos, pos, trigger_meta)
 	trigger_on_walk(player, pos_below, node_below, node_def, trigger_meta)
 end
 
+
+dofile(minetest.get_modpath(minetest.get_current_modname()) .. '/stomping.lua')
 --[[
 -- Main loop
 --]]
