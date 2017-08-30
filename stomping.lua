@@ -198,7 +198,7 @@ function poschangelib.register_stomp(source_node_name, stomp_node_name, stomp_de
 	local inserted = false
 	local i = 1
 	-- insert while keeping ascending priority order
-	while i < #stomps[source_node_name] and not inserted do
+	while i <= #stomps[source_node_name] and not inserted do
 		if stomps[source_node_name][i].priority > stomp_desc.priority then
 			table.insert(stomps[source_node_name], i, stomp_desc)
 			inserted = true
