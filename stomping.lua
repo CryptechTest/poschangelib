@@ -122,6 +122,15 @@ end
 
 --- Register a footprinted version of a node
 function poschangelib.register_footprints(node_name, stomp_desc)
+	if type(node_name) == 'table' then
+		-- Register all nodes from the table
+		local names = {}
+		for i, name in pairs(node_name) do
+			names[#names] = poschangelib.register_footprints(name, stomp_desc)
+		end
+		return names
+	end
+	-- Single node registration
 	local desc = minetest.registered_nodes[node_name]
 	if not desc then
 		minetest.log('error', 'Trying to register footprints for unknow node ' .. node_name)
