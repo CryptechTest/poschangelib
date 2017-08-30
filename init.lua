@@ -294,6 +294,7 @@ local function check_on_walk_triggers(player, old_pos, pos, trigger_meta)
 	local pos_below = pos
 	local node_below = minetest.get_node(pos)
 	local node_def = minetest.registered_nodes[node_below.name]
+	if not node_def then return end -- Unknown node, don't crash
 	-- When the feet are not directly on the node below, the player may be
 	-- in-air or standing on a non-filled walkable block.
 	-- Pass this information to the listener in case they want a fine
@@ -310,6 +311,7 @@ local function check_on_walk_triggers(player, old_pos, pos, trigger_meta)
 		pos_below = vector.new(pos.x, pos.y - 1, pos.z)
 		node_below = minetest.get_node(pos_below)
 		node_def = minetest.registered_nodes[node_below.name]
+		if not node_def then return end
 		if not node_def.walkable then return end -- truely not walking
 		-- We have checked the node above, see if it covers the one below
 		-- and trigger walk for that node.
