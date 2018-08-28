@@ -270,7 +270,7 @@ end
 -- @returns List of positions from last known to current
 -- (with guessed interpolation) if the position has changed, nil otherwise.
 local function get_updated_positions(player)
-	local pos = vector.round(player:getpos())
+	local pos = vector.round(player:get_pos())
 	local old_pos = player_last_pos[player:get_player_name()]
 	local ret = nil
 	if old_pos == nil then

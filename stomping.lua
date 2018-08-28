@@ -257,7 +257,7 @@ minetest.register_chatcommand('stomp', {
 		local player = minetest.get_player_by_name(name)
 		if not player then return false, 'Player not found' end
 		if not minetest.check_player_privs(player, {server=true}) then return false, 'Stomp requires server privileges' end
-		local pos = player:getpos()
+		local pos = player:get_pos()
 		local node_pos = {['x'] = pos.x, ['y'] = pos.y - 1, ['z'] = pos.z}
 		local node = minetest.get_node(node_pos)
 		local node_desc = minetest.registered_nodes[node.name]
