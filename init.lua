@@ -344,12 +344,7 @@ dofile(minetest.get_modpath(minetest.get_current_modname()) .. '/stomping.lua')
 -- Main loop
 --]]
 
-local timer = 0
-local function loop(dtime)
-	timer = timer + dtime
-	-- Wait loop
-	if timer + dtime < poschangelib.setting_check_interval() then return end
-	timer = 0
+local function loop()
 	local teleport_range = poschangelib.setting_teleport_range()
 	-- Player checks
 	for _, player in ipairs(minetest.get_connected_players()) do
@@ -384,5 +379,6 @@ local function loop(dtime)
 			triggered_listeners = {}
 		end
 	end
+	minetest.after(poschangelib.setting_check_interval(), loop)
 end
-minetest.register_globalstep(loop)
+minetest.after(poschangelib.setting_check_interval(), loop)
