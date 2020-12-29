@@ -10,10 +10,10 @@ poschangelib = {}
 --]]
 
 function poschangelib.setting_check_interval()
-	return tonumber(minetest.settings:get('poschangelib.check_interval')) or 0.3
+	return tonumber(minetest.settings:get('poschangelib_check_interval')) or 0.3
 end
 function poschangelib.setting_teleport_range()
-	return tonumber(minetest.settings:get('poschangelib.teleport_range')) or 10
+	return tonumber(minetest.settings:get('poschangelib_teleport_range')) or 10
 end
 
 --- Table of already called listeners in main loop to prevent triggering them
