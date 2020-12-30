@@ -1,8 +1,8 @@
 Minetest mod library: poschangelib
 ==================================
-version 0.5
 
-See LICENSE for license information
+* version 0.5
+* Licence LGPLv2 or, at your discretion, any later version.
 
 This lib adds utilities to watch player movements and trigger things when they are
 spotted moving.
